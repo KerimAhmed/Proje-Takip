@@ -930,13 +930,21 @@ function pick(x,y,only){
 let part={},mkSt="done";
 const ivSub=(A,B)=>{let o=A.map(v=>v.slice());for(const b of B){const n=[];for(const v of o){if(b[1]<=v[0]||b[0]>=v[1]){n.push(v);continue}if(b[0]>v[0])n.push([v[0],b[0]]);if(b[1]<v[1])n.push([b[1],v[1]])}o=n}return o};
 const effPart=i=>clipEx(ivSub(merged(part[i]),merged(done[i])),xi(polys[i])).reduce((s,v)=>s+v[1]-v[0],0);
+/* işaretleme: daha önce işaretlenmiş (yeşil/sarı) kısımlar üzerine yazılmaz, sadece boş kısımlar boyanır.
+   Seçilen aralığın tamamı zaten işaretliyse o aralık seçili renge çevrilir. */
+function setIv(i,a,b,st){for(const o of [done,part]){if(!o[i])continue;const r=ivSub(merged(o[i]),[[a,b]]);if(r.length)o[i]=r;else delete o[i]}
+  if(st==="x")return;const o=st==="part"?part:done;(o[i]=o[i]||[]).push([a,b])}
 function markIv(i,a0,b0){const a=Math.min(a0,b0),b=Math.max(a0,b0);
-  if(mkSt==="part")(part[i]=part[i]||[]).push([a,b]);
-  else{(done[i]=done[i]||[]).push([a,b]);if(part[i]){const r=ivSub(merged(part[i]),[[a,b]]);if(r.length)part[i]=r;else delete part[i]}}}
+  const g=clipEx(ivSub([[a,b]],merged([...(done[i]||[]),...(part[i]||[])])),xi(polys[i])).filter(v=>v[1]-v[0]>1e-6);
+  if(g.length){const o=mkSt==="part"?part:done;o[i]=o[i]||[];for(const v of g)o[i].push(v)}
+  else setIv(i,a,b,mkSt)}
 const save=()=>{hist.push(JSON.stringify({d:done,p:part,s:symDoneList()}));if(hist.length>100)hist.shift()};
-function whole(i){save();const p=polys[i],Lp=effL(p)*.999;
-  if(mkSt==="part"){const pe=effPart(i);if(effDone(i)>=Lp){}else if(pe>0&&pe+effDone(i)>=Lp)delete part[i];else part[i]=[[0,p.L]]}
-  else{if(effDone(i)>=Lp)delete done[i];else{done[i]=[[0,p.L]];delete part[i]}}
+function whole(i,s0){save();const p=polys[i],E=1e-6;
+  const D=merged(done[i]),Pp=ivSub(merged(part[i]),D),inD=s0!=null&&D.find(v=>s0>=v[0]-E&&s0<=v[1]+E),inP=s0!=null&&!inD&&Pp.find(v=>s0>=v[0]-E&&s0<=v[1]+E);
+  if(inD){if(mkSt==="done")setIv(i,inD[0],inD[1],"x");else setIv(i,inD[0],inD[1],"part")}
+  else if(inP){if(mkSt==="part")setIv(i,inP[0],inP[1],"x");else setIv(i,inP[0],inP[1],"done")}
+  else markIv(i,0,p.L);
+  for(const o of [done,part])if(o[i]){o[i]=o[i].filter(v=>v[1]-v[0]>E);if(!o[i].length)delete o[i]}
   render()}
 function range(i,a,b){if(Math.abs(b-a)<1e-9)return;save();markIv(i,a,b);render()}
 /* drawing */
@@ -1049,7 +1057,7 @@ cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(e.button!==0||mode==="pan"){drag={x,y,tx:view.tx,ty:view.ty};cv.setPointerCapture(e.pointerId);return}
   if(!bounds)return;
-  if(mode==="del")delClick(x,y);else if(mode==="cutline"){if(start||!delClick(x,y,true))cutClick(x,y)}else if(mode==="info")infoClick(x,y);else if(mode==="exmark")exClick(x,y);else if(mode==="yeni")newClick(x,y);else if(mode==="note")noteClick(x,y);else if(mode==="enerji")enClick(x,y);else if(mode==="meas")measClick(x,y);else if(mode==="teachI")teachClick(x,y,"ISL");else if(mode==="teachK")teachClick(x,y,"KOR");else if(mode[0]==="a")addAt(x,y);else if(mode==="whole"){const h=pick(x,y);if(mkSt==="part"||!markSym(x,y,h?h.d:null)){if(h)whole(h.i);else pm("Burada işaretlenecek yeni hat bulunamadı (hat mevcut veya güzergah dışı olabilir).")}}
+  if(mode==="del")delClick(x,y);else if(mode==="cutline"){if(start||!delClick(x,y,true))cutClick(x,y)}else if(mode==="info")infoClick(x,y);else if(mode==="exmark")exClick(x,y);else if(mode==="yeni")newClick(x,y);else if(mode==="note")noteClick(x,y);else if(mode==="enerji")enClick(x,y);else if(mode==="meas")measClick(x,y);else if(mode==="teachI")teachClick(x,y,"ISL");else if(mode==="teachK")teachClick(x,y,"KOR");else if(mode[0]==="a")addAt(x,y);else if(mode==="whole"){const h=pick(x,y);if(mkSt==="part"||!markSym(x,y,h?h.d:null)){if(h)whole(h.i,h.s);else pm("Burada işaretlenecek yeni hat bulunamadı (hat mevcut veya güzergah dışı olabilir).")}}
   else if(mode==="range")rangeClick(x,y);
 });
 let raf=0;
