@@ -630,8 +630,8 @@ function enGr(it){if(it._g!==undefined)return it._g;let tot=0;const r={I:false,K
     if(Math.hypot(a.x-it.x,a.y-it.y)<=th){if(q.assign==="ISL")r.I=true;else r.K=true}}}
   return it._g=tot?r:null}
 function enProg(it){const st=enSteps(it),dn=enD[it.key]||[];if(it.ref&&it.ref.done&&st.length)return{d:st.length,t:st.length};return{d:st.filter(s=>dn.includes(s.t)).length,t:st.length}}
-function enMat(it){if(it.ref&&it.ref.done){enD[it.key]=enSteps(it).map(s=>s.t);it.ref.done=false}}
-function enAfter(it){if(!it.ref)return;const st=enSteps(it),dn=enD[it.key]||[];it.ref.done=st.length>0&&st.every(s=>dn.includes(s.t));syncDone()}
+function enMat(it){if(it.ref&&it.ref.done){enD[it.key]=enSteps(it).map(s=>s.t);symDoneAt(it.ref,false)}}
+function enAfter(it){if(!it.ref)return;const st=enSteps(it),dn=enD[it.key]||[];symDoneAt(it.ref,st.length>0&&st.every(s=>dn.includes(s.t)));syncDone()}
 function enSummary(){const by={};let D=0,T=0;
   for(const it of enItems()){const p=enProg(it),K=by[it.kind]||(by[it.kind]={n:0,full:0,d:0,t:0,m:new Map()});K.n++;K.d+=p.d;K.t+=p.t;if(p.t&&p.d===p.t)K.full++;D+=p.d;T+=p.t;
     const dn=it.ref&&it.ref.done?enSteps(it).map(s0=>s0.t):(enD[it.key]||[]);for(const s of enSteps(it)){const v=K.m.get(s.t)||[0,0];v[1]++;if(dn.includes(s.t))v[0]++;K.m.set(s.t,v)}}
@@ -965,7 +965,7 @@ function draw0(){
   }
   
   
-  drawFills();drawTexts();drawAdded();
+  drawFills();drawTexts();drawAdded();drawRotH();
   if(mode!=="pan"){
     if(start&&hover&&hover.i===start.i)path([sub(polys[start.i],Math.min(start.s,hover.s),Math.max(start.s,hover.s))],PAL.ink,5);
     else if(mode==="whole"&&hover)path([polys[hover.i].pts],PAL.ink,3);
@@ -1015,7 +1015,7 @@ const enClk=e=>{const t=e.target.closest("[data-ek],[data-ea],[data-ex],[data-er
   const it=enSelItem();
   if(t.dataset.erst){enX={};enC=null;enRefresh();return}
   if(!it)return;
-  if(t.dataset.ea){const dn=enD[it.key]=[];if(t.dataset.ea==="all")for(const s of enSteps(it))dn.push(s.t);if(it.ref)it.ref.done=false;enAfter(it);enRefresh();draw()}
+  if(t.dataset.ea){const dn=enD[it.key]=[];if(t.dataset.ea==="all")for(const s of enSteps(it))dn.push(s.t);if(it.ref)symDoneAt(it.ref,false);enAfter(it);enRefresh();draw()}
   else if(t.dataset.ex){enX[it.key]=1;enC=null;enSel=null;enRefresh()}};
 $("#enj").addEventListener("click",enClk);$("#enw").addEventListener("click",enClk);
 const enChg=e=>{const t=e.target,it=enSelItem();
@@ -1030,6 +1030,15 @@ $("#enRst").onclick=()=>{enS=JSON.parse(JSON.stringify(EN0));enSaveSteps();fillE
 fillEnT();
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.m?"pan":b.dataset.m));
 $("#fit").onclick=fit;
+/* eklenen box'ı köşesinden tutup çevirme */
+let rot=null;
+function drawRotH(){if(mode!=="addbox")return;const g=cx;for(const a of added){if(a.k!=="box"||a.cut||a.hv)continue;if(Math.max(a.w,a.h)*view.s<22)continue;
+  for(const c of boxCorners(a)){g.fillStyle=rot&&rot.a===a?PAL.snap:PAL.ink;g.strokeStyle=PAL.cas;g.lineWidth=1.5;g.beginPath();g.arc(c[0],c[1],3.5,0,6.283);g.fill();g.stroke()}}}
+function boxCorners(a){const q=w2s([a.x,a.y]),w=Math.max(a.w*view.s,4),h=Math.max(a.h*view.s,3),an=a.ang||0;return[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>rp(q[0],q[1],an,i*w/2,j*h/2))}
+function rotHit(x,y,tol){if(mode!=="addbox")return null;let best=null,bd=tol;for(const a of added){if(a.k!=="box"||a.cut||a.hv)continue;if(Math.max(a.w,a.h)*view.s<10)continue;for(const c of boxCorners(a)){const d=Math.hypot(c[0]-x,c[1]-y);if(d<bd){bd=d;best=a}}}return best}
+function rotStart(x,y,tol){const a=rotHit(x,y,tol);if(!a)return false;const q=w2s([a.x,a.y]);rot={a,a0:a.ang||0,t0:Math.atan2(y-q[1],x-q[0]),mv:false};cv.style.cursor="grabbing";return true}
+function rotMove(x,y,sh){const a=rot.a,q=w2s([a.x,a.y]),t=Math.atan2(y-q[1],x-q[0]);let an=rot.a0-(t-rot.t0);if(sh){const st=Math.PI/12;an=Math.round(an/st)*st}a.ang=an;rot.mv=true;drawL()}
+function rotEnd(){if(!rot)return;const m=rot.mv;rot=null;cv.style.cursor="";draw();if(m){try{schedAuto()}catch(e){}pm("Box çevrildi.")}}
 cv.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault()});cv.addEventListener("auxclick",e=>e.preventDefault());
 $("#scab").onclick=e=>{showCab=!showCab;e.currentTarget.classList.toggle("on",showCab);draw()};
 cv.addEventListener("dblclick",()=>{if(mode==="addline")finishLine();else if(mode==="meas")measFinish()});
@@ -1042,12 +1051,13 @@ cv.addEventListener("contextmenu",e=>e.preventDefault());
 {const tp=new Map();let pin=null,tap=null;
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
   cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;e.stopImmediatePropagation();const p=pos(e);tp.set(e.pointerId,p);try{cv.setPointerCapture(e.pointerId)}catch(_){}
-    if(tp.size===1){tap={x:p.x,y:p.y};drag={x:p.x,y:p.y,tx:view.tx,ty:view.ty}}
+    if(tp.size===1){if(bounds&&mode!=="addline"&&mode!=="meas"&&rotStart(p.x,p.y,18)){tap=null;drag=null;return}tap={x:p.x,y:p.y};drag={x:p.x,y:p.y,tx:view.tx,ty:view.ty}}
     else if(tp.size===2){tap=null;drag=null;const [a,b]=[...tp.values()],cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;pin={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:view.s,w:s2w(cx,cy)}}},true);
   cv.addEventListener("pointermove",e=>{if(e.pointerType!=="touch"||!tp.has(e.pointerId))return;e.stopImmediatePropagation();const p=pos(e);tp.set(e.pointerId,p);
+    if(rot&&tp.size===1){rotMove(p.x,p.y,false);return}
     if(tp.size>=2&&pin){const [a,b]=[...tp.values()],cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,d=Math.hypot(a.x-b.x,a.y-b.y)||1;view.s=Math.max(1e-9,pin.s*d/pin.d);view.tx=cx-pin.w[0]*view.s;view.ty=cy+pin.w[1]*view.s;drawL();return}
     if(drag){if(tap&&Math.hypot(p.x-tap.x,p.y-tap.y)>9)tap=null;if(!tap){view.tx=drag.tx+p.x-drag.x;view.ty=drag.ty+p.y-drag.y;drawL()}}},true);
-  const up=e=>{if(e.pointerType!=="touch"||!tp.has(e.pointerId))return;e.stopImmediatePropagation();tp.delete(e.pointerId);
+  const up=e=>{if(e.pointerType!=="touch"||!tp.has(e.pointerId))return;e.stopImmediatePropagation();tp.delete(e.pointerId);if(rot){rotEnd();tp.clear();tap=null;drag=null;pin=null;return}
     if(tp.size<2)pin=null;
     if(tp.size===0){const t=tap;tap=null;drag=null;
       if(t&&e.type==="pointerup"&&mode!=="pan"&&bounds){const r=cv.getBoundingClientRect();cv.dispatchEvent(new PointerEvent("pointerdown",{clientX:t.x+r.left,clientY:t.y+r.top,button:0,pointerType:"mouse",bubbles:true}))}}
@@ -1055,6 +1065,7 @@ cv.addEventListener("contextmenu",e=>e.preventDefault());
   cv.addEventListener("pointerup",up,true);cv.addEventListener("pointercancel",up,true)}
 cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(e.button===0&&bounds&&e.isTrusted&&e.pointerType!=="touch"&&mode!=="addline"&&mode!=="meas"&&rotStart(x,y,9)){try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
   if(e.button!==0||mode==="pan"){drag={x,y,tx:view.tx,ty:view.ty};cv.setPointerCapture(e.pointerId);return}
   if(!bounds)return;
   if(mode==="del")delClick(x,y);else if(mode==="cutline"){if(start||!delClick(x,y,true))cutClick(x,y)}else if(mode==="info")infoClick(x,y);else if(mode==="exmark")exClick(x,y);else if(mode==="yeni")newClick(x,y);else if(mode==="note")noteClick(x,y);else if(mode==="enerji")enClick(x,y);else if(mode==="meas")measClick(x,y);else if(mode==="teachI")teachClick(x,y,"ISL");else if(mode==="teachK")teachClick(x,y,"KOR");else if(mode[0]==="a")addAt(x,y);else if(mode==="whole"){const h=pick(x,y);if(mkSt==="part"||!markSym(x,y,h?h.d:null)){if(h)whole(h.i,h.s);else pm("Burada işaretlenecek yeni hat bulunamadı (hat mevcut veya güzergah dışı olabilir).")}}
@@ -1064,11 +1075,13 @@ let raf=0;
 cv.addEventListener("pointermove",e=>{
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(bounds){const q=s2w(x,y);$("#stCur").textContent="X "+fmt(q[0]*k,1)+"   Y "+fmt(q[1]*k,1)+" m"}
+  if(rot){rotMove(x,y,e.shiftKey);return}
   if(drag){view.tx=drag.tx+x-drag.x;view.ty=drag.ty+y-drag.y;drawL();return}
+  if(bounds&&e.pointerType!=="touch"){const hit=rotHit(x,y,9);cv.style.cursor=hit?"grab":""}
   if(mode==="pan"||!bounds||raf)return;
   raf=requestAnimationFrame(()=>{raf=0;if(mode[0]==="a"||mode==="meas"){const sn=snapInfo(x,y);hoverW=sn.p;hoverK=sn.kind}else if(mode==="del")hoverW=s2w(x,y);else if(mode==="mark"||mode==="info"||mode==="yeni"||mode==="note"||mode==="enerji"||mode[0]==="t")hover=null;else hover=pick(x,y,start?start.i:null);draw()});
 });
-cv.addEventListener("pointerup",()=>{drag=null});
+cv.addEventListener("pointerup",()=>{drag=null;rotEnd()});
 cv.addEventListener("wheel",e=>{
   e.preventDefault();const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,f=e.deltaY<0?1.15:1/1.15,w=s2w(x,y);
   view.s*=f;view.tx=x-w[0]*view.s;view.ty=y+w[1]*view.s;draw();
@@ -1133,6 +1146,8 @@ function classifyBoxes(){let c0=0,c1=0,c2=0;filterPoles();findExPoles();
   }
 const symTol=it=>Math.max(12,(it.ext||it.r||(it.w||0)/2)*view.s*1.2+4);
 function symList(){const o=[];for(const q of Object.values(syms))if(q.assign)for(const it of q.items)if(!it.ex&&!it.cut&&!it.hv)o.push({it,kind:q.assign});for(const a of added)if(a.k!=="line"&&!a.cut&&!a.hv)o.push({it:a,kind:a.k==="pole"?"AYD":"Box"});return o}
+/* aynı noktadaki ikiz sembollerin (ör. aynı box hem blok hem dikdörtgen olarak bulunduysa) işaretini birlikte değiştir; yoksa kaldırılan işaret eşitlemeden sonra geri geliyordu */
+function symDoneAt(it,v){it.done=v;for(const q of Object.values(syms))for(const o of q.items)if(o!==it&&Math.abs(o.x-it.x)<.05&&Math.abs(o.y-it.y)<.05)o.done=v;for(const o of added)if(o!==it&&o.k!=="line"&&Math.abs(o.x-it.x)<.05&&Math.abs(o.y-it.y)<.05)o.done=v}
 function syncDone(){const c={Box:0,AYD:0,ISL:0,KOR:0};for(const o of symList())if(o.it.done)c[o.kind]++;$("#bd").value=c.Box||"";$("#dd").value=c.AYD||"";$("#sd").value=c.ISL||"";$("#kd").value=c.KOR||"";qty()}
 /* lim: tıklanan noktanın en yakın hatta ekran uzaklığı. Hat sembolden açıkça daha yakınsa tıklama hatta gider (hat üstündeki armatür/topraklama vb. hattı kilitlemesin) */
 function markSym(x,y,lim){let best=null,bd=1e9;const L=lim==null?1e9:lim;
@@ -1140,7 +1155,7 @@ function markSym(x,y,lim){let best=null,bd=1e9;const L=lim==null?1e9:lim;
   {let kb=null,kd=bd;for(const o of enItems()){if(o.kind!=="kosk"&&o.kind!=="trafo")continue;const p=w2s([o.x,o.y]),d=Math.hypot(p[0]-x,p[1]-y),th=Math.max(16,o.sz*view.s*1.3);if(d<th&&d<kd&&d<=L+Math.max(4,o.sz*view.s)){kd=d;kb=o}}
     if(kb){save();const st=enSteps(kb).map(s0=>s0.t),dn=enD[kb.key]||[],all=st.length&&st.every(t0=>dn.includes(t0));enD[kb.key]=all?[]:st;
       if(typeof enSaveD==="function")enSaveD();renderCompact();if(!$("#enw").hidden)renderEnW();draw();pm((kb.kind==="trafo"?"Trafo":"Köşk")+(all?" işaretlemesi kaldırıldı.":" işaretlendi."));return true}}
-  if(!best)return false;save();best.it.done=!best.it.done;{const e0=enItems().find(o=>o.ref===best.it);if(e0)enD[e0.key]=best.it.done?enSteps(e0).map(s0=>s0.t):[]}syncDone();renderCompact();if(!$("#enw").hidden)renderEnW();draw();return true}
+  if(!best)return false;save();symDoneAt(best.it,!best.it.done);{const e0=enItems().find(o=>o.ref===best.it);if(e0)enD[e0.key]=best.it.done?enSteps(e0).map(s0=>s0.t):[]}syncDone();renderCompact();if(!$("#enw").hidden)renderEnW();draw();return true}
 function symSize(){const rs=[],bs=[];
   for(const q of Object.values(syms)){if(q.assign==="AYD")for(const it of q.items)if(it.r>0)rs.push(it.r);if(q.assign==="Box")for(const it of q.items)if(it.w>0&&it.h>0&&!it.ex)bs.push(it)}
   rs.sort((a,b)=>a-b);const b0=bs[0];let bw=b0?b0.w:0,bh=b0?b0.h:0;const lo=Math.min(bw,bh),hi=Math.max(bw,bh);if(!(lo>0)){bw=24/view.s;bh=12/view.s}else if(hi/lo<1.3){bw=hi;bh=hi/2.05}
@@ -1377,6 +1392,8 @@ function applyState(st){
   const m=new Map();polys.forEach((p,i)=>{if(p.add)return;const k2=fp(p);if(!m.has(k2))m.set(k2,i)});
   done={};part={};for(const d of st.dn||[]){const i=m.get(d.f);if(i!=null)done[i]=d.iv}for(const d of st.pt||[]){const i=m.get(d.f);if(i!=null)part[i]=d.iv}
   cuts=[];for(const c of st.ct||[]){if(c.t==="w"||c.t==="s")cuts.push(c);else{const i=m.get(c.f);if(i!=null)cuts.push({t:c.t,i,a:c.a,b:c.b})}}
+  /* önceki eklenen hatları kaldır (yoksa her eşitlemede kopyaları birikiyor ve işaretler eski kopyaya gidiyordu) */
+  {while(polys.length&&polys[polys.length-1].add)polys.pop();if(polys.some(p=>p.add))polys=polys.filter(p=>!p.add);vgN=-1;if(typeof hover!=="undefined")hover=null;if(typeof start!=="undefined")start=null}
   added=[];for(const a of st.ad||[]){if(a.k==="line"){const p=mkLine(a.pts,a.cat);polys.push(p);added.push({k:"line",cat:a.cat,p});if(a.iv)done[polys.length-1]=a.iv;if(a.pv)part[polys.length-1]=a.pv}else added.push(a)}
   notes=(st.nt||[]).map(n=>({...n,ph:null}));noteSeq=notes.reduce((a,n)=>Math.max(a,n.id||0),0);selNote=null;prog=st.pg||[];trench=st.tr||[];Object.assign(prices,st.fy||{});mgc=st.mg||{};hvMode=st.hv===true||st.hv===false?st.hv:null;xver++;if(st.sp)$("#matSp").value=st.sp;renderTrench();
   for(const [k2,a] of st.gr||[])if(syms[k2])syms[k2].assign=a;
@@ -2192,6 +2209,14 @@ document.addEventListener("click",async e=>{const t=e.target;if(!t.closest)retur
   const row=t.closest("#tmbox .pjr");if(row&&row.dataset.to){e.stopPropagation();if(SH.id===row.dataset.to){$("#prjs").hidden=true;return}tmOpen(row.dataset.to)}},true);
 setInterval(()=>{if(TM.code&&$("#prjs")&&!$("#prjs").hidden)tmRefresh()},10000);
 {TM.code=tmNorm(shLS("kt-team")||"");TM.who=shLS("kt-who")||"";if(!tmDb())TM.code=""}
+
+/* sekme kapanırken / arka plana alınırken bekleyen kayıtları hemen gönder */
+function ktDirty(){let d=false;try{if(curProj&&PR.db&&!document.body.classList.contains("ro")&&JSON.stringify(getState())!==lastSt)d=true}catch(e){}
+  try{if(SH.id&&!SH.ro&&JSON.stringify(shLocal())!==SH.baseStr)d=true}catch(e){}return d}
+function ktFlush(){try{if(curProj&&PR.db&&!document.body.classList.contains("ro")&&JSON.stringify(getState())!==lastSt)saveProj(true)}catch(e){}try{if(SH.id&&!SH.ro)shSync(false)}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")ktFlush()});
+addEventListener("pagehide",ktFlush);
+addEventListener("beforeunload",e=>{if(ktDirty()){ktFlush();e.preventDefault();e.returnValue="";return ""}});
 
 /* ===== Yapı malzeme şablonları: giriş/çıkış sayısına göre ===== */
 const MT_DEF={box:[["Polyester Box","adet",1,0,0],["Bimetal Pabuç 240'lık","adet",6,3,3],["Bimetal Pabuç 120'lik","adet",2,2,0],["Çelik Pabuç Tekli","adet",1,0,0],["Bimetal Pabuç 95'lik","adet",1,0,0]],
